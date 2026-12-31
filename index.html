@@ -211,6 +211,12 @@ details.arch summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8
 .chart{width:100%;height:auto;display:block}
 .chart text{fill:var(--muted);font-size:10px}
 /* Dés */
+#sheet.full .panel{max-width:none;height:100%;max-height:100%;height:100dvh;max-height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow:hidden;padding-top:calc(8px + env(safe-area-inset-top))}
+#sheet.full .grab{display:none}
+#sheet.full #sheetBody{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage{flex:1;min-height:0;display:flex;flex-wrap:wrap;gap:12px;align-content:center;justify-content:center;overflow:hidden}
+.stage .die{width:var(--d);height:var(--d);border-radius:calc(var(--d) * .14);padding:calc(var(--d) * .04);white-space:normal}
+.stage .die img{border-radius:calc(var(--d) * .1)}
 .dicegrid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
 .die{width:86px;height:86px;border-radius:18px;background:var(--card);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;overflow:hidden;padding:4px;line-height:1.1;overflow-wrap:anywhere;position:relative}
 .die img{width:100%;height:100%;object-fit:contain;border-radius:12px}
@@ -251,7 +257,7 @@ details.arch summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8
    LUDISCORE — carnet de parties de jeux de société
    Données stockées sur l'appareil (localStorage).
    ========================================================= */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const FRAME_BANNER = '<div class="banner warn small"><div class="grow">👀 <b>Version d’aperçu.</b> Ici, la sauvegarde, le téléchargement et l’installation sont bloqués et les données peuvent disparaître. Pour un vrai usage, installe l’appli sur ton téléphone (voir le guide d’installation).</div></div>';
 const STORE_KEY = 'ludiscore.data.v1';
@@ -629,6 +635,7 @@ function hReplace(st, url){ try { history.replaceState(st, '', url); } catch (e)
 function openSheet(html, mount){
   if (backPending){ queuedSheet = [html, mount]; return; }
   $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.remove('full');
   $('#sheet').classList.add('open');
   document.body.classList.add('noscroll');
   if (!sheetOpen) hPush({sheet:1});
@@ -636,7 +643,7 @@ function openSheet(html, mount){
   $('#sheet .panel').scrollTop = 0;
   if (mount) mount($('#sheetBody'));
 }
-function hideSheet(){ $('#sheetBody').onclick = null; $('#sheet').classList.remove('open'); document.body.classList.remove('noscroll'); sheetOpen = false; $('#sheetBody').innerHTML = ''; }
+function hideSheet(){ $('#sheetBody').onclick = null; $('#sheet').classList.remove('open', 'full'); document.body.classList.remove('noscroll'); sheetOpen = false; $('#sheetBody').innerHTML = ''; }
 function closeSheet(){
   if (!sheetOpen) return;
   hideSheet();
@@ -2126,14 +2133,40 @@ document.addEventListener('change', e => {
   $('#diceRes').innerHTML = '';
 });
 
+/** Lancer d'un set en plein écran. */
 function dicePlay(id){
   const c = S.dice.find(x => x.id === id); if (!c) return;
-  const html = () => {
-    const res = c.dice.map(d => d.faces[randInt(d.faces.length)]);
-    return `<h2>${esc(c.name)}</h2><div class="dicegrid">${res.map(f => dieHtml(f)).join('')}</div>${diceTotal(res)}
-      <div class="btns" style="margin-top:20px"><button class="btn" data-act="close-sheet">Fermer</button><button class="btn primary" data-dp="again" style="flex:2">🎲 Relancer</button></div>`;
-  };
-  openSheet(html(), b => { b.onclick = e => { if (e.target.closest('[data-dp]')) b.innerHTML = html(); }; });
+  let res = [], zoom = null; // zoom : dé affiché seul
+  openSheet('', b => {
+    $('#sheet').classList.add('full');
+    const draw = () => {
+      const shown = zoom === null ? res : [res[zoom]];
+      b.innerHTML = `<h2 class="center ell">${esc(c.name)}</h2><div class="stage"></div>${zoom === null ? diceTotal(res) : ''}
+        <p class="tiny muted center">${res.length > 1 ? (zoom === null ? 'Touche un dé pour l’agrandir' : 'Touche le dé pour revoir tous les dés') : ''}</p>
+        <div class="btns" style="margin-top:0"><button class="btn" data-act="close-sheet">Fermer</button><button class="btn primary" data-dp="again" style="flex:2;padding:16px">🎲 Relancer</button></div>`;
+      // Plus grande taille de carré qui fait tenir tous les dés dans la zone
+      const stage = $('.stage', b), w = stage.clientWidth, h = stage.clientHeight, n = shown.length, gap = 12;
+      let size = 0;
+      for (let cols = 1; cols <= n; cols++){ const rows = Math.ceil(n / cols); size = Math.max(size, Math.min((w - gap * (cols - 1)) / cols, (h - gap * (rows - 1)) / rows)); }
+      size = Math.floor(size);
+      stage.style.setProperty('--d', size + 'px');
+      stage.innerHTML = shown.map(f => dieHtml(f)).join('');
+      // Texte aussi grand que possible sans déborder
+      $$('.die', stage).forEach(d => {
+        if (d.querySelector('img')) return;
+        const span = document.createElement('span'); span.textContent = d.textContent; d.textContent = ''; d.appendChild(span);
+        let fs = Math.floor(size * .6); d.style.fontSize = fs + 'px';
+        while (fs > 10 && (span.offsetWidth > size * .88 || span.offsetHeight > size * .88)){ fs -= 2; d.style.fontSize = fs + 'px'; }
+      });
+    };
+    const roll = () => { res = c.dice.map(d => d.faces[randInt(d.faces.length)]); zoom = null; draw(); };
+    roll();
+    b.onclick = e => {
+      if (e.target.closest('[data-dp]')) return roll();
+      const die = e.target.closest('.stage .die');
+      if (die && res.length > 1){ zoom = zoom === null ? $$('.stage .die', b).indexOf(die) : null; draw(); }
+    };
+  });
 }
 
 /** Réduit une image pour une face de dé (fond blanc pour les logos transparents). */
@@ -2141,7 +2174,7 @@ function diceImage(file){
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), im = new Image();
     im.onload = () => {
-      const k = Math.min(1, 160 / Math.max(im.width, im.height));
+      const k = Math.min(1, 600 / Math.max(im.width, im.height));
       const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
       const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
       URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.8));
@@ -2257,7 +2290,7 @@ VIEWS.help = () => `<div class="help">
   <div class="card">
   <h3 style="margin-top:0">🎯 Dés</h3>
   <ul><li><b>Lancer rapide</b> : choisis le nombre de dés (1 à 20) et les faces, identiques ou différentes pour chaque dé.</li>
-  <li><b>Sets de dés</b> : « ＋ Créer un set », puis écris ce qu’il y a sur chaque face (mot, nombre, emoji) ou choisis une image avec 📷. Un set se relance en le touchant.</li></ul>
+  <li><b>Sets de dés</b> : « ＋ Créer un set », puis écris ce qu’il y a sur chaque face (mot, nombre, emoji) ou choisis une image avec 📷. Touche un set pour le lancer en plein écran (touche un dé pour l’agrandir).</li></ul>
   </div>
 
   <div class="card">
