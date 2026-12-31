@@ -99,12 +99,16 @@ Au premier lancement, tu peux choisir *Explorer avec des données d'exemple* pou
 
 ### 🃏 Feuille de Tarot (parties en plusieurs manches)
 - Ouvre la fiche du jeu **Tarot** → **🃏 Feuille de Tarot** (ou choisis Tarot dans **＋ Partie** → « Feuille de Tarot »), puis choisis **3, 4 ou 5 joueurs** (fixes jusqu'à la fin).
-- **＋ Nouvelle manche** : preneur, joueur appelé (à 5, ou « seul »), contrat, nombre de bouts, points de l'attaque (bouton ↔️ si tu as compté la défense). Un aperçu montre « réussi / chuté de … » et les points de chacun avant de valider.
+- **＋ Nouvelle manche** : preneur, joueur appelé (à 5, ou « seul »), contrat, nombre de bouts, points (curseur, ou touche le score de l'attaque ou de la défense pour le taper). Un aperçu montre « réussi / chuté de … » et les points de chacun avant de valider.
 - **Annonces & bonus** : petit au bout (attaque ou défense), poignées simple / double / triple, chelem (annoncé réussi, non annoncé réussi, annoncé raté), misère de tête, misère d'atout.
 - **Calcul (règle officielle FFT)** : à faire 56 / 51 / 41 / 36 points avec 0 / 1 / 2 / 3 bouts. Chaque défenseur paie (25 + écart ± 10 du petit au bout) × contrat (Petite ×1, Garde ×2, Garde sans ×4, Garde contre ×6), plus la poignée (20 / 30 / 40) au camp gagnant, plus le chelem (+400 / +200 / −200). Le preneur encaisse ce que paient les défenseurs (à 5 avec un appelé : 2 parts pour le preneur, 1 pour l'appelé). Un demi-point d'écart compte comme 1 point. Misère : +10 points pris à chaque adversaire.
 - La partie est **enregistrée à chaque manche** : ferme l'appli, reviens jeudi, la partie t'attend (bandeau « Tarot en cours » sur l'accueil). Touche une manche pour la corriger ou la supprimer. Plusieurs parties peuvent être en cours en même temps.
 - **🏁 Clôturer la partie** : les totaux deviennent une partie normale (gagnant = plus gros total), comptée dans toutes les statistiques. Dans l'historique, tu peux voir le détail des manches ou **rouvrir** la partie pour la compléter.
 - La fiche du Tarot ajoute des stats propres : nombre de prises, % de prises réussies, points moyens par manche.
+
+### 🎯 Dés
+- **Lancer rapide** : 1 à 20 dés, faces identiques ou différentes.
+- **Sets de dés** : chaque face porte un mot, un nombre, un emoji ou une image ; les sets sont enregistrés et inclus dans les sauvegardes.
 
 ### Les statistiques (onglet 📊)
 Filtres : période, catégorie, jeu.

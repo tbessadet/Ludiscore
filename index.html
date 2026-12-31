@@ -197,6 +197,30 @@ table.tbl{width:100%;border-collapse:collapse;font-size:14px}
 .welcome .logo{font-size:64px}
 .welcome h2{font-size:26px;margin:6px 0}
 details.arch summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8px 2px}
+/* Tarot : curseur de points */
+.pts2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:5px}
+.pts2 label{display:block;text-align:center;font-size:12.5px;font-weight:600;color:var(--muted)}
+.pts2 input[type=text]{text-align:center;font-size:24px;font-weight:800;padding:7px;margin:3px 0}
+.slwrap{position:relative;padding:18px 0 2px}
+.slwrap input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:12px;border-radius:6px;background:var(--line);margin:8px 0;padding:0;display:block}
+.slwrap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:var(--primary);border:4px solid var(--card);box-shadow:0 1px 5px rgba(0,0,0,.35)}
+.slwrap input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--primary);border:4px solid var(--card)}
+.slmark{position:absolute;top:0;transform:translateX(-50%);font-size:12px;font-weight:800;white-space:nowrap;text-align:center;pointer-events:none}
+.slmark::after{content:'';display:block;width:3px;height:30px;margin:0 auto;background:var(--text);opacity:.55;border-radius:2px}
+.slends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.chart{width:100%;height:auto;display:block}
+.chart text{fill:var(--muted);font-size:10px}
+/* Dés */
+.dicegrid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}
+.die{width:86px;height:86px;border-radius:18px;background:var(--card);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800;overflow:hidden;padding:4px;line-height:1.1;overflow-wrap:anywhere;position:relative}
+.die img{width:100%;height:100%;object-fit:contain;border-radius:12px}
+.die small{position:absolute;bottom:2px;right:6px;font-size:10px;color:var(--muted);font-weight:600}
+.die.roll{animation:roll .45s ease-out}
+@keyframes roll{0%{transform:rotate(-200deg) scale(.5);opacity:.2}100%{transform:none;opacity:1}}
+.facerow{display:flex;align-items:center;gap:8px;margin-top:6px}
+.facerow .num{width:24px;flex:none;text-align:right;font-size:12px;color:var(--muted)}
+.facerow input[type=text]{flex:1;min-width:0}
+.facerow img{width:44px;height:44px;object-fit:contain;border-radius:8px;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -214,6 +238,7 @@ details.arch summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8
   <a href="#/stats" data-tab="stats"><span class="i">📊</span>Stats</a>
   <a href="#/games" data-tab="games"><span class="i">🎲</span>Jeux</a>
   <a href="#/players" data-tab="players"><span class="i">👥</span>Joueurs</a>
+  <a href="#/dice" data-tab="dice"><span class="i">🎯</span>Dés</a>
 </nav>
 <div class="overlay" id="sheet"><div class="panel"><div class="grab"></div><div id="sheetBody"></div></div></div>
 <div class="overlay" id="dialog"><div class="panel" id="dialogBody"></div></div>
@@ -226,7 +251,7 @@ details.arch summary{cursor:pointer;color:var(--muted);font-weight:600;padding:8
    LUDISCORE — carnet de parties de jeux de société
    Données stockées sur l'appareil (localStorage).
    ========================================================= */
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const IN_FRAME = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const FRAME_BANNER = '<div class="banner warn small"><div class="grow">👀 <b>Version d’aperçu.</b> Ici, la sauvegarde, le téléchargement et l’installation sont bloqués et les données peuvent disparaître. Pour un vrai usage, installe l’appli sur ton téléphone (voir le guide d’installation).</div></div>';
 const STORE_KEY = 'ludiscore.data.v1';
@@ -342,16 +367,17 @@ function todayStr(){ return new Date().toISOString().slice(0, 10); }
 
 /* ---------- État & stockage ---------- */
 function emptyState(){
-  return {version:1, players:[], games:[], groups:[], matches:[], customCats:[], tarot:[],
+  return {version:1, players:[], games:[], groups:[], matches:[], customCats:[], tarot:[], dice:[],
     settings:{theme:'auto', minGames:3, lastBackup:null, matchesAtBackup:0, welcomed:false}};
 }
 function migrate(d){
   const e = emptyState();
   const o = Object.assign({}, e, d || {});
   o.settings = Object.assign({}, e.settings, (d && d.settings) || {});
-  for (const k of ['players','games','groups','matches','customCats','tarot']) if (!Array.isArray(o[k])) o[k] = [];
+  for (const k of ['players','games','groups','matches','customCats','tarot','dice']) if (!Array.isArray(o[k])) o[k] = [];
   o.games.forEach(g => { if (!Array.isArray(g.cats)) g.cats = []; if (!MODES[g.mode]) g.mode = 'high'; });
   o.matches.forEach(m => { if (!MODES[m.mode]) m.mode = 'high'; computeRanks(m); });
+  o.dice = o.dice.filter(c => c && Array.isArray(c.dice)).map(c => ({...c, dice: c.dice.map(d => ({faces: (d.faces || []).map(cleanFace)}))}));
   return o;
 }
 function load(){
@@ -661,8 +687,8 @@ function go(hash){
   if (sheetOpen){ hideSheet(); if (history.state && history.state.sheet){ hReplace(null, hash); render(); return; } }
   if (location.hash === hash) render(); else location.hash = hash;
 }
-const TITLES = {tarot:'Tarot', home:'Ludiscore', matches:'Parties', stats:'Statistiques', games:'Jeux', players:'Joueurs', settings:'Réglages', help:'Guide d’utilisation', new:'Nouvelle partie', edit:'Modifier la partie', game:'Jeu', player:'Joueur'};
-const TAB_OF = {home:'home', matches:'matches', stats:'stats', games:'games', game:'games', players:'players', player:'players'};
+const TITLES = {tarot:'Tarot', home:'Ludiscore', matches:'Parties', stats:'Statistiques', games:'Jeux', players:'Joueurs', settings:'Réglages', help:'Guide d’utilisation', dice:'Lancer de dés', new:'Nouvelle partie', edit:'Modifier la partie', game:'Jeu', player:'Joueur'};
+const TAB_OF = {home:'home', matches:'matches', stats:'stats', games:'games', game:'games', players:'players', player:'players', dice:'dice'};
 let lastRouteKey = '';
 function applyTheme(){
   const t = S.settings.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.settings.theme;
@@ -676,7 +702,7 @@ function render(){
   const sub = !TAB_OF[r.name] || r.name === 'game' || r.name === 'player';
   $('#back').hidden = !sub;
   $$('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === TAB_OF[r.name]));
-  $('#fab').classList.toggle('hidden', ['new', 'edit', 'settings', 'help', 'tarot'].includes(r.name) || !S.settings.welcomed);
+  $('#fab').classList.toggle('hidden', ['new', 'edit', 'settings', 'help', 'tarot', 'dice'].includes(r.name) || !S.settings.welcomed);
   let out = fn(r);
   if (typeof out === 'string') out = {html: out};
   $('#title').textContent = out.title || TITLES[r.name] || 'Ludiscore';
@@ -1541,7 +1567,9 @@ function bulkGamesForm(){
    ========================================================= */
 const TAROT_CONTRACTS = {petite:{label:'Petite', mult:1}, garde:{label:'Garde', mult:2}, gsans:{label:'Garde sans', mult:4}, gcontre:{label:'Garde contre', mult:6}};
 const TAROT_TARGET = [56, 51, 41, 36];
-const TAROT_POIGNEES = {simple:{label:'Simple', pts:20, atouts:'10 atouts à 4j'}, double:{label:'Double', pts:30, atouts:'13 atouts à 4j'}, triple:{label:'Triple', pts:40, atouts:'15 atouts à 4j'}};
+const TAROT_POIGNEES = {simple:{label:'Simple', pts:20}, double:{label:'Double', pts:30}, triple:{label:'Triple', pts:40}};
+// Nombre d'atouts requis pour chaque poignée, selon le nombre de joueurs (règle FFT)
+const TAROT_ATOUTS = {3:{simple:13, double:15, triple:18}, 4:{simple:10, double:13, triple:15}, 5:{simple:8, double:10, triple:13}};
 const TAROT_CHELEM = {ar:{label:'Annoncé et réussi', pts:400}, nar:{label:'Non annoncé mais réussi', pts:200}, ae:{label:'Annoncé et raté', pts:-200}};
 const MISERE_PTS = 10;
 const isTarotGame = g => !!(g && g.special === 'tarot');
@@ -1599,6 +1627,26 @@ function roundBonusText(r){
   return b.map(esc).join(' · ');
 }
 
+/** Graphique des totaux cumulés, manche après manche. */
+function tarotChart(t){
+  if (!t.rounds.length) return '<p class="small muted center">📈 Le graphique des scores apparaîtra après la première manche.</p>';
+  const series = {}; t.pids.forEach(p => series[p] = [0]);
+  t.rounds.forEach(r => { const {res} = tarotScore(r, t.pids); t.pids.forEach(p => series[p].push(series[p][series[p].length - 1] + res[p])); });
+  const all = Object.values(series).flat();
+  let min = Math.min(0, ...all), max = Math.max(0, ...all); if (min === max) max = min + 1;
+  const W = 340, H = 200, L = 40, R = 8, T = 10, B = 20, n = t.rounds.length;
+  const x = i => L + i * (W - L - R) / n, y = v => T + (max - v) * (H - T - B) / (max - min);
+  const ticks = [...new Set([max, 0, min])];
+  const step = Math.ceil(n / 10);
+  let g = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="${v === 0 ? 2 : 1}"/><text x="${L - 5}" y="${y(v) + 3}" text-anchor="end">${fmtNum(v)}</text>`).join('');
+  for (let i = 0; i <= n; i += step) g += `<text x="${x(i)}" y="${H - 5}" text-anchor="middle">${i}</text>`;
+  g += t.pids.map(p => { const c = (P(p) || {}).color || '#94a3b8';
+    return `<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${series[p].map((v, i) => x(i) + ',' + y(v)).join(' ')}"/><circle cx="${x(n)}" cy="${y(series[p][n])}" r="3.5" fill="${c}"/>`; }).join('');
+  return `<div class="card" style="padding:12px"><div class="small b" style="margin-bottom:6px">📈 Évolution des scores (par manche)</div>
+    <svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Évolution des scores">${g}</svg>
+    <div class="legend">${t.pids.map(p => `<span><i style="background:${(P(p) || {}).color || '#94a3b8'}"></i>${esc(pname(p))} ${signed(series[p][n])}</span>`).join('')}</div></div>`;
+}
+
 /* ---------- Pages ---------- */
 VIEWS.tarot = r => {
   if (r.id) return vTarotSession(r.id);
@@ -1645,6 +1693,7 @@ function vTarotSession(id){
   h += `<div class="btns" style="margin-top:18px"><button class="btn" data-act="tarot-close" data-sid="${t.id}" ${t.rounds.length ? '' : 'disabled'}>🏁 Clôturer la partie</button></div>
     <div class="btns"><button class="btn outline-danger" data-act="tarot-abandon" data-sid="${t.id}">🗑 Abandonner cette partie</button></div>
     <p class="tiny muted center">Tout est enregistré à chaque manche : tu peux fermer l’appli et reprendre plus tard depuis l’accueil.</p>`;
+  if (t.rounds.length) h += tarotChart(t);
   return {html: h, title: 'Tarot'};
 }
 
@@ -1691,9 +1740,22 @@ function tarotRoundForm(sid, rid){
   R.poignees = Object.assign({simple:0, double:0, triple:0}, R.poignees || {});
   R.miseres = {tete: [...((R.miseres || {}).tete || [])], atout: [...((R.miseres || {}).atout || [])]};
   let ptsStr = ex ? String(ex.points).replace('.', ',') : '';
-  let countDef = false;
   let bonusOpen = !!(ex && (R.petit || R.chelem || R.poignees.simple || R.poignees.double || R.poignees.triple || R.miseres.tete.length || R.miseres.atout.length));
-  const attPoints = () => { const v = parseNum(ptsStr); if (v === null || Number.isNaN(v)) return v; return countDef ? 91 - v : v; };
+  const attPoints = () => parseNum(ptsStr);
+  const fr = v => String(v).replace('.', ',');
+  const valid = v => v !== null && !Number.isNaN(v) && v >= 0 && v <= 91;
+  const defStr = () => { const v = attPoints(); return v === null || Number.isNaN(v) ? '' : fr(91 - v); };
+  const thumbPos = v => `calc(${v / 91 * 100}% + ${15 - v / 91 * 30}px)`;
+  const pointsHtml = () => {
+    const v = attPoints(), has = R.bouts !== null && R.bouts !== undefined, target = has ? TAROT_TARGET[R.bouts] : null;
+    const cut = has ? target / 91 * 100 : 0;
+    const track = has ? `background:linear-gradient(90deg,color-mix(in srgb,var(--danger) 45%,var(--card)) ${cut}%,color-mix(in srgb,var(--ok) 55%,var(--card)) ${cut}%)` : '';
+    return `<label class="f">Points (sur 91) <span class="muted">· glisse, ou touche un score pour le taper</span></label>
+    <div class="pts2"><label>⚔️ Attaque<input type="text" inputmode="decimal" id="trPts" value="${esc(ptsStr)}" placeholder="–" autocomplete="off">${has ? `à faire : ${target}` : ''}</label>
+      <label>🛡️ Défense<input type="text" inputmode="decimal" id="trDef" value="${esc(defStr())}" placeholder="–" autocomplete="off">${has ? `fait chuter : plus de ${91 - target}` : ''}</label></div>
+    <div class="slwrap">${has ? `<span class="slmark" style="left:${thumbPos(target)}">${target}</span>` : ''}<input type="range" id="trRange" min="0" max="91" step="0.5" value="${valid(v) ? v : has ? target : 45.5}" style="${track}" aria-label="Points de l’attaque"></div>
+    <div class="slends"><span>0</span><span>${has ? '' : 'Choisis les bouts pour voir l’objectif'}</span><span>91</span></div>`;
+  };
   const errors = () => {
     const e = [];
     if (!R.taker) e.push('Qui a pris ?');
@@ -1724,26 +1786,36 @@ function tarotRoundForm(sid, rid){
     ${n === 5 ? `<label class="f">Joueur appelé (roi)</label><div class="chips" style="margin-top:6px">${t.pids.filter(p => p !== R.taker).map(p => pchip('partner', p, R.partner === p)).join('')}${R.taker ? chip('partner', R.taker, '🙋 Seul (s’est appelé)', R.partner === R.taker, 'noav') : ''}</div>` : ''}
     <label class="f">Contrat</label>${segBtns('contract', Object.entries(TAROT_CONTRACTS).map(([k, c]) => [k, `${c.label} ×${c.mult}`]), R.contract)}
     <label class="f">Bouts de l’attaque</label>${segBtns('bouts', [0, 1, 2, 3].map(b => [b, `${b} bout${b > 1 ? 's' : ''} · ${TAROT_TARGET[b]}`]), R.bouts)}
-    <label class="f">Points ${countDef ? 'de la défense' : 'de l’attaque'} (sur 91)</label>
-    <div class="row" style="margin-top:5px"><input type="text" inputmode="decimal" id="trPts" value="${esc(ptsStr)}" placeholder="ex : 47,5" style="font-size:20px;font-weight:800;text-align:center" autocomplete="off"><button type="button" class="btn small" data-tr="countdef" style="white-space:nowrap">${countDef ? '↔️ Saisir l’attaque' : '↔️ J’ai compté la défense'}</button></div>
-    ${countDef && attPoints() !== null && !Number.isNaN(attPoints()) ? `<div class="hint muted">→ l’attaque a donc ${fmtNum(attPoints())} points</div>` : ''}
+    ${pointsHtml()}
     <details class="card" style="margin-top:14px;padding:10px 12px" ${bonusOpen ? 'open' : ''} id="trBonus"><summary class="b">✨ Annonces & bonus <span class="muted small">(facultatif)</span></summary>
       <label class="f">Petit au bout</label>${segBtns('petit', [['', 'Non'], ['att', '✅ Gagné par l’attaque'], ['def', '❌ Gagné par la défense']], R.petit)}
       <label class="f">Poignées annoncées <span class="muted">(points pour le camp gagnant de la manche)</span></label>
-      ${Object.entries(TAROT_POIGNEES).map(([k, pg]) => `<div class="srow"><span class="nm">${pg.label} <span class="muted small">· ${pg.pts} pts · ${pg.atouts}</span></span><button type="button" class="sign" data-tr="poig" data-k="${k}" data-d="-1">−</button><b style="width:20px;text-align:center">${R.poignees[k]}</b><button type="button" class="sign" data-tr="poig" data-k="${k}" data-d="1">＋</button></div>`).join('')}
+      ${Object.entries(TAROT_POIGNEES).map(([k, pg]) => `<div class="srow"><span class="nm">${pg.label} <span class="muted small">· ${pg.pts} pts · ${TAROT_ATOUTS[n][k]} atouts</span></span><button type="button" class="sign" data-tr="poig" data-k="${k}" data-d="-1">−</button><b style="width:20px;text-align:center">${R.poignees[k]}</b><button type="button" class="sign" data-tr="poig" data-k="${k}" data-d="1">＋</button></div>`).join('')}
       <label class="f">Chelem (attaque)</label>${segBtns('chelem', [['', 'Non'], ...Object.entries(TAROT_CHELEM).map(([k, c]) => [k, `${c.label} (${c.pts > 0 ? '+' : ''}${c.pts})`])], R.chelem)}
       <label class="f">Misère de tête <span class="muted">(+${MISERE_PTS} pts de chaque adversaire)</span></label><div class="chips" style="margin-top:6px">${t.pids.map(p => pchip('mtete', p, R.miseres.tete.includes(p))).join('')}</div>
       <label class="f">Misère d’atout <span class="muted">(+${MISERE_PTS} pts de chaque adversaire)</span></label><div class="chips" style="margin-top:6px">${t.pids.map(p => pchip('matout', p, R.miseres.atout.includes(p))).join('')}</div>
     </details>
     <div id="trPreview">${preview()}</div>
     <div class="btns"><button type="button" class="btn" data-act="close-sheet">Annuler</button><button type="button" class="btn primary" id="trSave" data-tr="save" style="flex:2" ${errors().length ? 'disabled' : ''}>${ex ? 'Enregistrer' : '✅ Valider la manche'}</button></div>
-    ${ex ? `<div class="btns"><button type="button" class="btn outline-danger" data-tr="delete">🗑 Supprimer cette manche</button></div>` : ''}`;
+    ${ex ? `<div class="btns"><button type="button" class="btn outline-danger" data-tr="delete">🗑 Supprimer cette manche</button></div>` : ''}
+    ${tarotChart(t)}`;
   const redraw = () => {
     const b = $('#sheetBody');
     const det = $('#trBonus', b); if (det) bonusOpen = det.open;
     b.innerHTML = html();
     const inp = $('#trPts', b);
-    inp.oninput = () => { ptsStr = inp.value; $('#trPreview').innerHTML = preview(); $('#trSave').disabled = errors().length > 0; };
+    const def = $('#trDef', b), range = $('#trRange', b);
+    const refresh = src => {
+      const v = attPoints();
+      if (src !== inp) inp.value = ptsStr;
+      if (src !== def) def.value = defStr();
+      if (src !== range && valid(v)) range.value = v;
+      $('#trPreview').innerHTML = preview(); $('#trSave').disabled = errors().length > 0;
+    };
+    inp.oninput = () => { ptsStr = inp.value; refresh(inp); };
+    def.oninput = () => { const d = parseNum(def.value); ptsStr = d === null ? '' : Number.isNaN(d) ? def.value : fr(91 - d); refresh(def); };
+    // « click » : permet de valider la position de départ sans déplacer le curseur
+    range.oninput = range.onclick = () => { ptsStr = fr(+range.value); refresh(range); };
     $('#trBonus', b).ontoggle = e => { bonusOpen = e.target.open; };
   };
   openSheet('', b => {
@@ -1761,7 +1833,6 @@ function tarotRoundForm(sid, rid){
       else if (k === 'poig') R.poignees[el.dataset.k] = Math.max(0, Math.min(5, R.poignees[el.dataset.k] + +el.dataset.d));
       else if (k === 'mtete') R.miseres.tete = tog(R.miseres.tete, v);
       else if (k === 'matout') R.miseres.atout = tog(R.miseres.atout, v);
-      else if (k === 'countdef'){ const a = attPoints(); countDef = !countDef; if (a !== null && !Number.isNaN(a)) ptsStr = String(countDef ? 91 - a : a).replace('.', ','); }
       else if (k === 'delete'){
         if (!(await confirmBox(`Supprimer la manche ${num} ?`, 'Supprimer', true))) return;
         commit('Manche supprimée', () => { t.rounds = t.rounds.filter(x => x.id !== ex.id); }, {render:false});
@@ -1980,6 +2051,7 @@ function mergeData(inc){
   inc.tarot.forEach(t => { if (S.tarot.find(x => x.id === t.id)) return; S.tarot.push({...t, gameId: gMap[t.gameId] || t.gameId, pids: t.pids.map(mp), rounds: remapRounds(t.rounds)}); });
   inc.games.forEach(g => { const ex = G(gMap[g.id]); if (ex && g.special && !ex.special) ex.special = g.special; });
   inc.groups.forEach(gr => { if (!S.groups.find(x => x.id === gr.id || norm(x.name) === norm(gr.name))) S.groups.push({...gr, pids: gr.pids.map(id => pMap[id] || id)}); });
+  inc.dice.forEach(c => { if (!S.dice.find(x => x.id === c.id || norm(x.name) === norm(c.name))) S.dice.push(c); });
   const sig = m => m.gameId + '|' + m.date.slice(0, 16) + '|' + m.results.map(r => r.pid + ':' + (r.score ?? '') + (r.win ? 'W' : '') + (r.team || '')).sort().join(',');
   const have = new Set(S.matches.map(sig)); const ids = new Set(S.matches.map(m => m.id));
   inc.matches.forEach(m => {
@@ -1989,6 +2061,149 @@ function mergeData(inc){
     computeRanks(mm); S.matches.push(mm); have.add(sig(mm)); ids.add(mm.id); rep.matches++;
   });
   return rep;
+}
+
+/* =========================================================
+   DÉS — lancer rapide + sets de dés personnalisés
+   ========================================================= */
+const DICE_KEY = 'ludiscore.dice.quick';
+const DICE_SIZES = [4, 6, 8, 10, 12, 20, 100];
+const cleanFace = f => f && typeof f.img === 'string' && f.img.startsWith('data:image/') ? {img: f.img} : {t: String((f && f.t) ?? '').slice(0, 40)};
+const clampInt = (v, lo, hi, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) && v !== '' ? Math.max(lo, Math.min(hi, n)) : def; };
+/** Entier aléatoire de 0 à n-1, sans biais. */
+function randInt(n){
+  const a = new Uint32Array(1), lim = Math.floor(4294967296 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= lim);
+  return a[0] % n;
+}
+let quick = (() => {
+  let q = {}; try { q = JSON.parse(localStorage.getItem(DICE_KEY)) || {}; } catch (e) {}
+  return {count: clampInt(q.count, 1, 20, 2), same: q.same !== false, sides: clampInt(q.sides, 2, 1000, 6), each: Array.isArray(q.each) ? q.each : []};
+})();
+let quickRes = null;
+const quickSides = () => Array.from({length: quick.count}, (_, i) => quick.same ? quick.sides : clampInt(quick.each[i], 2, 1000, quick.sides));
+const saveQuick = () => { try { localStorage.setItem(DICE_KEY, JSON.stringify(quick)); } catch (e) {} };
+
+function dieHtml(face, sides){
+  if (face.img) return `<div class="die roll"><img src="${esc(face.img)}" alt="face image"></div>`;
+  const len = [...face.t].length, size = len <= 2 ? 36 : len <= 4 ? 28 : len <= 8 ? 19 : 14;
+  return `<div class="die roll" style="font-size:${size}px">${esc(face.t)}${sides ? `<small>d${sides}</small>` : ''}</div>`;
+}
+/** Somme des résultats, seulement si tous sont des nombres. */
+function diceTotal(faces){
+  const v = faces.map(f => f.img ? NaN : parseNum(f.t));
+  return v.length > 1 && v.every(x => x !== null && !Number.isNaN(x)) ? `<p class="center" style="margin:10px 0 0">Total : <b style="font-size:22px">${fmtNum(v.reduce((a, b) => a + b, 0))}</b></p>` : '';
+}
+
+VIEWS.dice = () => {
+  const sides = quickSides();
+  const step = `<div class="row" style="justify-content:center;gap:16px;margin-top:6px"><button class="sign" data-act="dice-count" data-d="-1">−</button><b style="font-size:24px;min-width:34px;text-align:center">${quick.count}</b><button class="sign" data-act="dice-count" data-d="1">＋</button></div>`;
+  const faces = quick.same
+    ? `<div class="seg" style="flex-wrap:wrap;margin-top:6px">${DICE_SIZES.map(n => `<button type="button" class="${quick.sides === n ? 'on' : ''}" data-act="dice-sides" data-n="${n}">d${n}</button>`).join('')}</div>
+      <div class="row" style="margin-top:6px"><span class="small muted">Autre :</span><input type="text" inputmode="numeric" class="diceSides" data-i="all" value="${quick.sides}" style="width:90px;text-align:center"><span class="small muted">faces</span></div>`
+    : sides.map((n, i) => `<div class="srow"><span class="nm">Dé ${i + 1}</span><input type="text" inputmode="numeric" class="diceSides" data-i="${i}" value="${n}" style="width:90px;text-align:center"><span class="small muted">faces</span></div>`).join('');
+  const res = quickRes ? `<div class="dicegrid">${quickRes.map(r => dieHtml({t: String(r.v)}, r.n)).join('')}</div>${diceTotal(quickRes.map(r => ({t: String(r.v)})))}` : '';
+  let h = `<div class="card"><h2>🎲 Lancer rapide</h2>
+    <label class="f">Nombre de dés</label>${step}
+    <label class="f">Faces</label><div class="seg" style="margin-top:6px"><button type="button" class="${quick.same ? 'on' : ''}" data-act="dice-same" data-v="1">Tous identiques</button><button type="button" class="${quick.same ? '' : 'on'}" data-act="dice-same" data-v="0">Différents</button></div>
+    ${faces}
+    <div class="btns"><button class="btn primary block" data-act="dice-roll" style="padding:14px">🎲 Lancer</button></div>
+    <div id="diceRes">${res}</div></div>
+    <div class="sec">Mes sets de dés</div>`;
+  h += S.dice.length ? `<div class="list">${S.dice.map(c => `<div class="item"><button class="grow" data-act="dice-play" data-id="${esc(c.id)}" style="border:0;background:none;text-align:left;padding:4px 0"><div class="t ell">${esc(c.name)}</div><div class="s">${plural(c.dice.length, 'dé')} · touche pour lancer</div></button><button class="btn small" data-act="dice-edit" data-id="${esc(c.id)}" aria-label="Modifier">✏️</button></div>`).join('')}</div>`
+    : `<p class="small muted center">Crée tes propres dés (mots, nombres, emojis, logos, photos) et réutilise-les.</p>`;
+  h += `<div class="btns"><button class="btn" data-act="dice-edit">＋ Créer un set de dés</button></div>`;
+  return {html: h, title: 'Lancer de dés'};
+};
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (!el.classList.contains('diceSides')) return;
+  const i = el.dataset.i, n = clampInt(el.value, 2, 1000, i === 'all' ? quick.sides : quickSides()[+i]);
+  if (i === 'all') quick.sides = n; else { quick.each = quickSides(); quick.each[+i] = n; }
+  quickRes = null; saveQuick();
+  el.value = n;
+  $$('[data-act="dice-sides"]').forEach(b => b.classList.toggle('on', quick.same && +b.dataset.n === quick.sides));
+  $('#diceRes').innerHTML = '';
+});
+
+function dicePlay(id){
+  const c = S.dice.find(x => x.id === id); if (!c) return;
+  const html = () => {
+    const res = c.dice.map(d => d.faces[randInt(d.faces.length)]);
+    return `<h2>${esc(c.name)}</h2><div class="dicegrid">${res.map(f => dieHtml(f)).join('')}</div>${diceTotal(res)}
+      <div class="btns" style="margin-top:20px"><button class="btn" data-act="close-sheet">Fermer</button><button class="btn primary" data-dp="again" style="flex:2">🎲 Relancer</button></div>`;
+  };
+  openSheet(html(), b => { b.onclick = e => { if (e.target.closest('[data-dp]')) b.innerHTML = html(); }; });
+}
+
+/** Réduit une image pour une face de dé (fond blanc pour les logos transparents). */
+function diceImage(file){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 160 / Math.max(im.width, im.height));
+      const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(im.width * k)); cv.height = Math.max(1, Math.round(im.height * k));
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', 0.8));
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('image')); };
+    im.src = url;
+  });
+}
+
+function diceForm(id){
+  const ex = S.dice.find(x => x.id === id) || null;
+  const numbered = n => Array.from({length: n}, (_, i) => ({t: String(i + 1)}));
+  const F = ex ? JSON.parse(JSON.stringify(ex)) : {id: uid(), name: '', dice: [{faces: numbered(6)}]};
+  let imgTarget = null;
+  const html = () => `<h2>${ex ? 'Modifier le set' : 'Nouveau set de dés'}</h2>
+    <label class="f">Nom<input type="text" id="dcName" value="${esc(F.name)}" maxlength="40" placeholder="ex : Dés d’action"></label>
+    ${F.dice.map((d, i) => `<div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Dé ${i + 1}</b><input type="text" inputmode="numeric" data-dn="${i}" value="${d.faces.length}" style="width:70px;text-align:center"><span class="small muted">faces</span></div>
+      ${d.faces.map((f, j) => `<div class="facerow"><span class="num">${j + 1}</span>${f.img ? `<img src="${esc(f.img)}" alt=""><span class="grow small muted">Image</span><button type="button" class="sign" data-df="clear" data-i="${i}" data-j="${j}" aria-label="Retirer l’image">✕</button>` : `<input type="text" data-ft="${i}" data-j="${j}" value="${esc(f.t)}" maxlength="40" placeholder="mot, nombre, emoji"><button type="button" class="sign" data-df="img" data-i="${i}" data-j="${j}" aria-label="Choisir une image">📷</button>`}</div>`).join('')}
+      <div class="btns"><button type="button" class="btn small" data-df="dup" data-i="${i}">⧉ Copier ce dé</button>${F.dice.length > 1 ? `<button type="button" class="btn small outline-danger" data-df="del" data-i="${i}">🗑 Retirer</button>` : ''}</div></div>`).join('')}
+    <div class="btns"><button type="button" class="btn" data-df="add">＋ Ajouter un dé</button></div>
+    <input type="file" id="dcFile" accept="image/*" hidden>
+    <div class="btns"><button type="button" class="btn" data-act="close-sheet">Annuler</button><button type="button" class="btn primary" data-df="save" style="flex:2">Enregistrer</button></div>
+    ${ex ? `<div class="btns"><button type="button" class="btn outline-danger" data-df="remove">🗑 Supprimer ce set</button></div>` : ''}`;
+  openSheet('', b => {
+    const redraw = () => {
+      const panel = b.closest('.panel'), y = panel.scrollTop;
+      b.innerHTML = html(); panel.scrollTop = y;
+      $('#dcName', b).oninput = e => F.name = e.target.value;
+      $$('[data-ft]', b).forEach(el => el.oninput = () => F.dice[+el.dataset.ft].faces[+el.dataset.j] = {t: el.value});
+      $$('[data-dn]', b).forEach(el => el.onchange = () => {
+        const d = F.dice[+el.dataset.dn], n = clampInt(el.value, 2, 100, d.faces.length);
+        d.faces = numbered(n).map((f, j) => d.faces[j] || f);
+        redraw();
+      });
+      $('#dcFile', b).onchange = async e => {
+        const file = e.target.files[0]; if (!file || !imgTarget) return;
+        try { F.dice[imgTarget.i].faces[imgTarget.j] = {img: await diceImage(file)}; redraw(); }
+        catch (err) { toast('Image illisible'); }
+      };
+    };
+    redraw();
+    b.onclick = async e => {
+      const el = e.target.closest('[data-df]'); if (!el) return;
+      const k = el.dataset.df, i = +el.dataset.i, j = +el.dataset.j;
+      if (k === 'img'){ imgTarget = {i, j}; const f = $('#dcFile', b); f.value = ''; f.click(); return; }
+      if (k === 'clear') F.dice[i].faces[j] = {t: String(j + 1)};
+      else if (k === 'add') F.dice.push({faces: numbered(6)});
+      else if (k === 'dup') F.dice.splice(i + 1, 0, JSON.parse(JSON.stringify(F.dice[i])));
+      else if (k === 'del') F.dice.splice(i, 1);
+      else if (k === 'remove'){
+        if (!(await confirmBox(`Supprimer le set « ${esc(ex.name)} » ?`, 'Supprimer', true))) return;
+        closeSheet(); commit('Set de dés supprimé', () => { S.dice = S.dice.filter(x => x.id !== ex.id); }); return;
+      }
+      else if (k === 'save'){
+        F.name = cleanName(F.name);
+        if (!F.name) return toast('Donne un nom à ton set');
+        if (F.dice.some(d => d.faces.some(f => !f.img && !f.t.trim()))) return toast('Il reste des faces vides');
+        closeSheet(); commit('Set de dés enregistré', () => { const n = S.dice.findIndex(x => x.id === F.id); if (n >= 0) S.dice[n] = F; else S.dice.push(F); }); return;
+      }
+      redraw();
+    };
+  });
 }
 
 /* ---------- Guide ---------- */
@@ -2031,12 +2246,18 @@ VIEWS.help = () => `<div class="help">
   <div class="card">
   <h3 style="margin-top:0">🃏 Feuille de Tarot</h3>
   <ul><li>Fiche du jeu Tarot → <b>🃏 Feuille de Tarot</b> (ou choisis Tarot dans « ＋ Partie ») → choisis 3, 4 ou 5 joueurs.</li>
-  <li>À chaque manche : <b>preneur</b>, <b>joueur appelé</b> (à 5, ou « seul »), <b>contrat</b>, <b>bouts</b> et <b>points de l’attaque</b> (bouton ↔️ si tu as compté les points de la défense). Les scores se calculent tout seuls, avec un aperçu avant de valider.</li>
+  <li>À chaque manche : <b>preneur</b>, <b>joueur appelé</b> (à 5, ou « seul »), <b>contrat</b>, <b>bouts</b> et <b>points</b> (curseur, ou touche le score de l’attaque ou de la défense pour le taper). Les scores se calculent tout seuls, avec un aperçu avant de valider.</li>
   <li><b>Annonces & bonus</b> : petit au bout (attaque ou défense), poignées simple/double/triple, chelem (annoncé réussi, non annoncé réussi, annoncé raté), misère de tête et d’atout.</li>
   <li>Calcul (règle FFT) : contrat à faire 56 / 51 / 41 / 36 points selon 0 / 1 / 2 / 3 bouts. Par défenseur : (25 + écart ± 10 petit au bout) × contrat (Petite ×1, Garde ×2, Garde sans ×4, Garde contre ×6), + poignée (20/30/40) pour le camp gagnant, + chelem (+400 / +200 / −200). Le preneur encaisse la somme payée par les défenseurs (à 5 : ⅔ pour le preneur, ⅓ pour l’appelé). Misère : +10 pris à chaque adversaire.</li>
   <li>La partie reste <b>ouverte</b> d’une soirée à l’autre (bandeau sur l’accueil). Touche une manche pour la corriger ou la supprimer.</li>
   <li><b>🏁 Clôturer la partie</b> : enregistre les totaux comme une partie normale (gagnant = plus gros total), comptée dans toutes les stats. Une partie clôturée peut être <b>rouverte</b> depuis l’historique.</li>
   <li>La fiche du Tarot affiche en plus : nombre de prises, % de prises réussies et points moyens par manche de chacun.</li></ul>
+  </div>
+
+  <div class="card">
+  <h3 style="margin-top:0">🎯 Dés</h3>
+  <ul><li><b>Lancer rapide</b> : choisis le nombre de dés (1 à 20) et les faces, identiques ou différentes pour chaque dé.</li>
+  <li><b>Sets de dés</b> : « ＋ Créer un set », puis écris ce qu’il y a sur chaque face (mot, nombre, emoji) ou choisis une image avec 📷. Un set se relance en le touchant.</li></ul>
   </div>
 
   <div class="card">
@@ -2092,6 +2313,12 @@ const ACTIONS = {
   go: el => go(el.dataset.to),
   back: () => { if (history.length > 1) history.back(); else go('#/home'); },
   'close-sheet': () => closeSheet(),
+  'dice-count': el => { quick.count = Math.max(1, Math.min(20, quick.count + +el.dataset.d)); quickRes = null; saveQuick(); render(); },
+  'dice-sides': el => { quick.sides = +el.dataset.n; quickRes = null; saveQuick(); render(); },
+  'dice-same': el => { quick.same = el.dataset.v === '1'; quickRes = null; saveQuick(); render(); },
+  'dice-roll': () => { quickRes = quickSides().map(n => ({n, v: randInt(n) + 1})); render(); },
+  'dice-play': el => dicePlay(el.dataset.id),
+  'dice-edit': el => diceForm(el.dataset.id),
   'welcome-start': () => { S.settings.welcomed = true; save(); render(); },
   'welcome-demo': () => { loadDemo(); S.settings.welcomed = true; save(); render(); toast('Données d’exemple chargées 🧪'); },
   'new-match': async () => { const d = loadDraft(); if (d && d.editId) { if (!(await confirmBox('Une modification de partie est en cours. L’abandonner pour saisir une nouvelle partie ?', 'Oui', true))) return; clearDraft(); } go('#/new'); },
